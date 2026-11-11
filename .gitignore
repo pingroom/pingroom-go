@@ -1,0 +1,18 @@
+# Build and test output
+*.test
+*.out
+*.exe
+coverage.txt
+coverage.html
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Local environment
+.env
+.envrc
+go.work
+go.work.sum
