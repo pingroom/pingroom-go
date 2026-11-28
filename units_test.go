@@ -128,6 +128,10 @@ func TestLinkPingValidation(t *testing.T) {
 		"/relative": "not a valid URL", "": "not a valid URL", "example.com": "not a valid URL", "https://": "not a valid URL", "https:///x": "not a valid URL",
 		"ftp://example.com/x": "absolute http\\(s\\)", "javascript:alert(1)": "absolute http\\(s\\)", "mailto:a@b.c": "absolute http\\(s\\)",
 		"https://exa mple.com/":                            "not a valid URL",
+		"https://example.com:bad/x":                        "not a valid URL",
+		"https://example.com:99999/":                       "not a valid URL",
+		"https://:8080/":                                   "not a valid URL",
+		"https://[::1/":                                    "not a valid URL",
 		"https://example.com/" + strings.Repeat("x", 2048): "at most 2048",
 	} {
 		_, err := LinkPing(LinkPingInput{URL: url})

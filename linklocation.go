@@ -71,7 +71,7 @@ func LinkPing(in LinkPingInput) (map[string]any, error) {
 	if end := strings.IndexAny(rest, linkSchemeSeparators); end >= 0 {
 		authority = rest[:end]
 	}
-	if authority == "" || strings.ContainsAny(authority, " \t\r\n") {
+	if authority == "" || strings.ContainsAny(authority, " \t\r\n") || !validLinkHostPort(authority) {
 		return nil, invalidData("pingroom.LinkPing: URL is not a valid URL")
 	}
 	if characterLength(in.URL) > maxLinkURLLength {
@@ -175,4 +175,46 @@ func ExtractLocationPing(data json.RawMessage) (LocationPingLocation, bool) {
 		return LocationPingLocation{}, false
 	}
 	return loc, true
+}
+
+// validLinkHostPort reports whether a URL's authority has a host and, when it
+// names a port, a numeric one a URL can carry. The TypeScript SDK's URL parser
+// and the server both refuse "https://h:abc/" and "https://h:99999/", so this
+// refuses them before the request instead of after a 422.
+func validLinkHostPort(authority string) bool {
+	hostport := authority
+	if at := strings.LastIndex(hostport, "@"); at >= 0 {
+		hostport = hostport[at+1:]
+	}
+	host, port := hostport, ""
+	if strings.HasPrefix(hostport, "[") {
+		end := strings.Index(hostport, "]")
+		if end < 0 {
+			return false
+		}
+		host, port = hostport[:end+1], hostport[end+1:]
+		if port != "" && !strings.HasPrefix(port, ":") {
+			return false
+		}
+		port = strings.TrimPrefix(port, ":")
+	} else if colon := strings.LastIndex(hostport, ":"); colon >= 0 {
+		host, port = hostport[:colon], hostport[colon+1:]
+	}
+	if host == "" {
+		return false
+	}
+	if port == "" {
+		return true
+	}
+	if len(port) > 5 {
+		return false
+	}
+	n := 0
+	for _, c := range port {
+		if c < '0' || c > '9' {
+			return false
+		}
+		n = n*10 + int(c-'0')
+	}
+	return n <= 65535
 }

@@ -126,8 +126,8 @@
             "label": "Question or poll option label",
             "unit": "code_points",
             "max": 40,
-            "app_cap": 20,
-            "app_cap_reason": "The phone and the web stop an option at 20 because it has to fit a half-width answer pill and the answered row beside the responder name (mobile/constants/pingTextLimits.ts). The server keeps 40 for agent and API callers.",
+            "app_cap": 24,
+            "app_cap_reason": "The phone and the web stop an option at 24 because it has to fit an answer button on the Decision Live Activity and the answered row beside the responder name (mobile/constants/pingTextLimits.ts). The server keeps 40 for agent and API callers.",
             "laravel": [
                 "StoreQuestionRequest::withValidator (option label, mb_strlen)"
             ]
