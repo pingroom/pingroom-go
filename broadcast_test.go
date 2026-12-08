@@ -2,6 +2,7 @@ package pingroom
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -120,6 +121,33 @@ func TestBroadcastAcceptsPublicRoomBoundariesAndForwardsTheTitle(t *testing.T) {
 	// Characters, not bytes: 160 emoji fit.
 	if _, err := c.Broadcast(context.Background(), "public1", PingInput{Message: strings.Repeat("😀", 160)}); err != nil {
 		t.Fatalf("160 emoji must fit: %v", err)
+	}
+}
+
+func TestBroadcastCountsAValueAfterTheServersTrimAndSendsItAsGiven(t *testing.T) {
+	c, ft := newPingClient(t)
+	ctx := context.Background()
+	// Laravel's TrimStrings strips Unicode whitespace and invisible characters
+	// before it counts; counted raw, these were refused here and accepted there.
+	message := " \u00a0" + strings.Repeat("m", 160) + "\u200b\n"
+	title := "\t" + strings.Repeat("t", 40) + "\u3000"
+	if _, err := c.Broadcast(ctx, "public1", PingInput{Message: message, Title: title}); err != nil {
+		t.Fatal(err)
+	}
+	var body struct{ Message, Title string }
+	if err := json.Unmarshal(ft.only(t).Body, &body); err != nil || body.Message != message || body.Title != title {
+		t.Fatalf("body = %+v (%v), want the padded values as given", body, err)
+	}
+	// What PCRE's \s does not strip still counts.
+	_, err := c.Broadcast(ctx, "ab12", PingInput{Message: "\x1c" + strings.Repeat("m", 160)})
+	wantCode(t, err, CodeInvalidRequest, 0)
+	_, err = c.Broadcast(ctx, "ab12", PingInput{Message: " " + strings.Repeat("m", 161) + " "})
+	e := wantCode(t, err, CodeInvalidRequest, 0)
+	if !strings.Contains(e.Message, "160") || !strings.Contains(e.Message, "161") {
+		t.Fatalf("message = %q", e.Message)
+	}
+	if len(ft.all()) != 1 {
+		t.Fatalf("requests = %d, want only the padded one", len(ft.all()))
 	}
 }
 

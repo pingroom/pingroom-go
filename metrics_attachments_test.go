@@ -115,6 +115,31 @@ func TestMetricsSetAcceptsEveryValueTheServerAccepts(t *testing.T) {
 	}
 }
 
+func TestMetricsSetCountsATextValueAfterTheServersTrimAndSendsItAsGiven(t *testing.T) {
+	c, ft := newTestClient(t, always(reply{JSON: storedMetric(nil)}))
+	ctx := context.Background()
+	// Laravel's TrimStrings strips Unicode whitespace and invisible characters
+	// before the 24-character cap is checked.
+	padded := " \u00a0" + strings.Repeat("x", 24) + "\u200b\u3000"
+	for i, format := range []MetricFormat{"", MetricText} {
+		if _, err := c.Metrics.Set(ctx, "ab12", "k", SetMetricInput{Value: padded, Format: format}); err != nil {
+			t.Fatalf("format %q: %v", format, err)
+		}
+		var body struct{ Value string }
+		if err := json.Unmarshal(ft.all()[i].Body, &body); err != nil || body.Value != padded {
+			t.Fatalf("format %q: value on the wire = %q (%v), want it as given", format, body.Value, err)
+		}
+	}
+	_, err := c.Metrics.Set(ctx, "ab12", "k", SetMetricInput{Value: " " + strings.Repeat("x", 25) + " ", Format: MetricText})
+	e := wantCode(t, err, CodeInvalidRequest, 0)
+	if !strings.Contains(e.Message, "1–24 characters") {
+		t.Fatalf("message = %q", e.Message)
+	}
+	if len(ft.all()) != 2 {
+		t.Fatalf("requests = %d, want 2", len(ft.all()))
+	}
+}
+
 func TestMetricsSetRefusesAWriteTheServerWouldRefuseBeforeAnyRequest(t *testing.T) {
 	c, ft := newTestClient(t, always(reply{}))
 	cases := []struct {

@@ -42,8 +42,29 @@ const (
 // string validation (an emoji is one character, not two).
 func characterLength(s string) int { return utf8.RuneCountInString(s) }
 
+// isLaravelTrim is the set the server's TrimStrings middleware strips from both
+// ends of every string field before it validates (Illuminate\Support\Str::trim):
+// PCRE's \s (JavaScript's whitespace plus U+0085), NUL, and
+// Str::INVISIBLE_CHARACTERS. unicode.IsSpace is not it: it misses U+FEFF, NUL
+// and the invisible characters.
+func isLaravelTrim(r rune) bool {
+	switch r {
+	case 0x0000, 0x0009, 0x000A, 0x000B, 0x000C, 0x000D, 0x0020, 0x0085, 0x00A0, 0x00AD, 0x034F, 0x061C,
+		0x115F, 0x1160, 0x1680, 0x17B4, 0x17B5, 0x180E, 0x2028, 0x2029, 0x202F, 0x205F, 0x2800, 0x3000,
+		0x3164, 0xFEFF, 0xFFA0, 0x1D159, 0xE0020:
+		return true
+	}
+	return r >= 0x2000 && r <= 0x200F || r >= 0x2060 && r <= 0x2065 || r >= 0x206A && r <= 0x206F ||
+		r >= 0x1D173 && r <= 0x1D17A
+}
+
+// trimLikeLaravel is a string as the server measures it: trimmed the way
+// TrimStrings trims it. A length cap counts this; what is sent stays as given.
+func trimLikeLaravel(s string) string { return strings.TrimFunc(s, isLaravelTrim) }
+
 func assertMaxLength(value string, max int, field string) error {
-	if n := characterLength(value); n > max {
+	// Measured after the server's trim: padding it strips never counts.
+	if n := characterLength(trimLikeLaravel(value)); n > max {
 		return invalidRequest("`%s` may have at most %d characters (got %d).", field, max, n)
 	}
 	return nil

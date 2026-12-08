@@ -238,7 +238,7 @@ func assertTextValue(value any, field string) error {
 	if !ok {
 		return invalidRequest("`%s` must be a string for the text format.", field)
 	}
-	if characterLength(s) > MaxMetricTextValueLength || strings.TrimSpace(s) == "" {
+	if characterLength(trimLikeLaravel(s)) > MaxMetricTextValueLength || strings.TrimSpace(s) == "" {
 		return invalidRequest("`%s` must be 1–%d characters for the text format.", field, MaxMetricTextValueLength)
 	}
 	if hasControlChar(s) {
@@ -304,7 +304,7 @@ func assertMetricFields(in SetMetricInput, requireValue bool, prefix string) err
 	default:
 		// No format and a string: text for a new metric, a number for an
 		// existing numeric one. Hold it to the limits both would.
-		if characterLength(text) > MaxMetricTextValueLength || strings.TrimSpace(text) == "" || hasControlChar(text) {
+		if characterLength(trimLikeLaravel(text)) > MaxMetricTextValueLength || strings.TrimSpace(text) == "" || hasControlChar(text) {
 			return invalidRequest("`%s` must be a number, or a string of 1–%d characters without control characters.", name("Value"), MaxMetricTextValueLength)
 		}
 	}
